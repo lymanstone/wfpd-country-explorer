@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World Fertility Preferences Database: country explorer</title>
+<meta name="claude:search" content="An Institute for Family Studies tool for exploring survey estimates of ideal, desired and intended family size by country. Pick a country to see every estimate plotted over time, filter by type of preference, survey kind, sex, age range and other metadata, read the sources in a table below, and save the chart as a PNG. Purple and peach IFS styling with a scatter chart and a source table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --purple:#1C1678; --purple-2:#494593; --purple-5:#7773AE; --purple-8:#BBBAD7; --purple-10:#E9E8F2;
+  --orange:#FFB77C; --orange-10:#FFF8F2; --ink:#121212; --ink-2:#2A2A2A; --ink-5:#717171;
+  --peach:#FFF8F3; --grid:#E5E6EB; --white:#FFFFFF;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--peach);color:var(--ink);font-family:Lato,"Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.5}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 20px 40px}
+header.top{display:flex;align-items:center;gap:20px;border-bottom:2px solid var(--purple);padding-bottom:16px;margin-bottom:20px}
+header.top img{height:64px;width:auto;flex:none}
+header.top h1{font-family:"Playfair Display",Georgia,serif;font-weight:600;color:var(--purple);font-size:28px;line-height:1.2;margin:0;text-wrap:balance}
+header.top p{margin:4px 0 0;color:var(--ink-2);max-width:62ch}
+.panel{background:var(--white);border:1px solid var(--purple-10);border-radius:6px;padding:16px 18px;margin-bottom:18px}
+.row{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field>label,.lbl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--purple-2);font-weight:700}
+select,input[type=number]{font:inherit;color:var(--ink);background:var(--white);border:1px solid var(--purple-8);border-radius:4px;padding:7px 10px;max-width:100%}
+select:focus-visible,input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+#country{font-size:17px;font-weight:700;color:var(--purple);min-width:240px}
+input[type=number]{width:84px}
+.btn{font:inherit;font-weight:700;border-radius:4px;padding:8px 14px;cursor:pointer;border:1px solid var(--purple);background:var(--purple);color:#fff}
+.btn.ghost{background:var(--white);color:var(--purple)}
+.btn:hover{background:var(--purple-2);color:#fff}
+.spacer{flex:1}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+details.flt{position:relative}
+details.flt>summary{list-style:none;cursor:pointer;border:1px solid var(--purple-8);border-radius:999px;padding:5px 12px;background:var(--white);font-size:14px;white-space:nowrap}
+details.flt>summary::-webkit-details-marker{display:none}
+details.flt.on>summary{background:var(--purple);border-color:var(--purple);color:#fff}
+details.flt.single>summary{color:var(--ink-5);border-style:dashed}
+details.flt[open]>summary{border-color:var(--purple)}
+.pop{position:absolute;z-index:5;top:calc(100% + 6px);left:0;background:var(--white);border:1px solid var(--purple-8);border-radius:6px;box-shadow:0 6px 20px rgba(28,22,120,.15);padding:8px 10px;min-width:230px;max-width:min(360px,86vw);max-height:300px;overflow:auto}
+.pop label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;font-size:14px;cursor:pointer}
+.pop label span.ct{margin-left:auto;color:var(--ink-5);font-variant-numeric:tabular-nums;padding-left:10px}
+.pop .acts{display:flex;gap:12px;border-bottom:1px solid var(--purple-10);padding-bottom:6px;margin-bottom:4px}
+.pop .acts button{all:unset;cursor:pointer;color:var(--purple);font-size:13px;text-decoration:underline}
+.chart-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:baseline;margin-bottom:6px}
+.chart-head h2{font-family:"Playfair Display",Georgia,serif;font-weight:600;color:var(--purple);font-size:22px;margin:0}
+.chart-head .count{color:var(--ink-2);font-variant-numeric:tabular-nums}
+#chartbox{position:relative;background:var(--peach);border-radius:4px;padding:8px}
+#chart{display:block;width:100%;height:420px}
+#tip{position:absolute;pointer-events:none;background:var(--white);border:1px solid var(--purple-8);border-radius:4px;box-shadow:0 4px 14px rgba(28,22,120,.18);padding:8px 10px;font-size:13px;line-height:1.4;max-width:280px;z-index:3}
+#tip b{color:var(--purple);font-size:15px}
+#tip div+div{color:var(--ink-2)}
+#legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:13px}
+#legend span.it{display:inline-flex;align-items:center;gap:6px}
+#legend svg{flex:none}
+.empty{padding:40px 10px;text-align:center;color:var(--ink-2)}
+.tablewrap{overflow:auto;max-height:640px;border:1px solid var(--purple-10);border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--grid);vertical-align:top}
+th{position:sticky;top:0;background:var(--purple);color:#fff;font-weight:700;white-space:nowrap;z-index:1}
+th button{all:unset;cursor:pointer}
+th button:focus-visible{outline:2px solid var(--orange)}
+td.num,th.num{text-align:right;white-space:nowrap}
+tbody tr:nth-child(even){background:var(--orange-10)}
+td.src{min-width:180px}
+td details summary{cursor:pointer;color:var(--purple);white-space:nowrap}
+td details p{margin:6px 0 0;max-width:46ch;color:var(--ink-2);overflow-wrap:anywhere}
+td a{color:var(--purple)}
+.muted{color:var(--ink-5)}
+footer{display:flex;gap:16px;align-items:center;margin-top:22px;padding-top:14px;border-top:1px solid var(--purple-8);color:var(--ink-2);font-size:13px}
+footer img{height:44px;width:auto;flex:none}
+#overlay{position:fixed;inset:0;background:rgba(18,18,18,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+#overlay[hidden]{display:none}
+#overlay .box{background:var(--white);border-radius:6px;padding:16px;max-width:min(900px,100%);max-height:100%;overflow:auto}
+#overlay img{max-width:100%;height:auto;border:1px solid var(--grid)}
+#status{font-size:13px;color:var(--ink-2);min-height:1.2em}
+@media (max-width:640px){header.top img{height:46px}header.top h1{font-size:22px}#chart{height:340px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="ifs-logo.png" alt="Institute for Family Studies">
+    <div>
+      <h1>World Fertility Preferences Database</h1>
+      <p>Every survey estimate of ideal, desired and intended family size we have for a country, with its source. Choose a country, then narrow by the kind of question, the kind of survey and who was asked.</p>
+    </div>
+  </header>
+
+  <section class="panel" aria-label="Controls">
+    <div class="row">
+      <div class="field"><label for="country">Country</label><select id="country"></select></div>
+      <div class="field"><label for="colorby">Color points by</label><select id="colorby"></select></div>
+      <div class="field"><label for="y0">From year</label><input id="y0" type="number" inputmode="numeric"></div>
+      <div class="field"><label for="y1">To year</label><input id="y1" type="number" inputmode="numeric"></div>
+      <div class="spacer"></div>
+      <button class="btn ghost" id="reset" type="button">Reset filters</button>
+      <button class="btn" id="png" type="button">Download PNG</button>
+    </div>
+    <div class="lbl" style="margin-top:16px">Filters</div>
+    <div class="filters" id="filters"></div>
+    <div class="lbl" style="margin-top:16px">Trend line</div>
+    <div class="row" style="margin-top:6px">
+      <div class="field"><label for="tkind">Fit for</label><select id="tkind"></select></div>
+      <div class="field"><label for="tmethod">Method</label><select id="tmethod"><option value="loess">Loess (local regression)</option><option value="cma">Centered moving average</option></select></div>
+      <div class="field"><label for="tspan">Smoothing</label><select id="tspan"><option value="0">Light</option><option value="1">Medium</option><option value="2">Heavy</option></select></div>
+      <div class="field"><label for="tweight">Weights</label><select id="tweight"><option value="n">Sample size</option><option value="sqrt">Square root of sample size</option><option value="eq">Equal</option></select></div>
+    </div>
+    <div id="tnote" class="muted" style="font-size:13px;margin-top:6px"></div>
+    <div id="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="panel">
+    <div class="chart-head"><h2 id="ctitle"></h2><span class="count" id="count"></span></div>
+    <div id="chartbox">
+      <canvas id="chart" role="img" aria-label="Scatter chart of survey estimates by year; the same estimates are listed in the table below"></canvas>
+      <div id="tip" hidden></div>
+    </div>
+    <div id="legend"></div>
+  </section>
+
+  <section class="panel">
+    <div class="chart-head"><h2>Sources and details</h2><span class="count">Select a column heading to sort.</span></div>
+    <div class="tablewrap"><table id="tbl"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+  </section>
+
+  <footer>
+    <img src="ifs-logo.png" alt="Institute for Family Studies">
+    <div>World Fertility Preferences Database, 2027 edition. Institute for Family Studies. Estimates come from many surveys that ask different questions of different populations; compare like with like.</div>
+  </footer>
+</div>
+
+<div id="overlay" hidden>
+  <div class="box">
+    <p style="margin-top:0">Press and hold, or right-click, the image to save it.</p>
+    <img id="preview" alt="Chart image">
+    <p style="margin-bottom:0"><button class="btn" id="closeov" type="button">Close</button></p>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const PAL=['#1C1678','#FFB77C','#A6A6A6','#7773AE','#5C8324','#BA53CB','#5A5A5A'];
+const SHAPES=['circle','square','triangle','diamond'];
+const FIELDS=[
+  {k:'kind',label:'Type of preference'},
+  {k:'who',label:'Whose preference'},
+  {k:'sk',label:'Kind of survey'},
+  {k:'sex',label:'Sex'},
+  {k:'age',label:'Age range'},
+  {k:'grp',label:'Group or region'},
+  {k:'urb',label:'Urban or rural'},
+  {k:'tf',label:'Time frame'},
+  {k:'series',label:'Survey series'}
+];
+const NONE='Not recorded';
+const $=id=>document.getElementById(id);
+const fmt2=v=>v.toFixed(2), fmtN=v=>v==null?'':v.toLocaleString('en-US');
+let DATA=[], state={country:'',colorBy:'kind',y0:null,y1:null,filters:{},sort:{k:'y',dir:1},trend:{kind:'',method:'loess',span:1,weight:'n'}};
+let downloads=null, logo=new Image(), hits=[];
+logo.src='ifs-logo.png';
+
+function val(r,k){return r[k]||NONE}
+function countryRows(){return DATA.filter(r=>r.c===state.country)}
+function filtered(){
+  return countryRows().filter(r=>{
+    if(state.y0!=null&&r.y<state.y0)return false;
+    if(state.y1!=null&&r.y>state.y1)return false;
+    for(const f of FIELDS){const s=state.filters[f.k];if(s&&!s.has(val(r,f.k)))return false}
+    return true;
+  });
+}
+function categories(rows){
+  const m=new Map();rows.forEach(r=>{const v=val(r,state.colorBy);m.set(v,(m.get(v)||0)+1)});
+  const all=new Map();countryRows().forEach(r=>{const v=val(r,state.colorBy);all.set(v,(all.get(v)||0)+1)});
+  const order=[...all.entries()].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).map(e=>e[0]);
+  const style=new Map();order.forEach((v,i)=>style.set(v,v===NONE?{color:'#FFFFFF',ring:'#717171',shape:'circle'}:{color:PAL[i%PAL.length],ring:'#FFFFFF',shape:SHAPES[Math.floor(i/PAL.length)%SHAPES.length]}));
+  return {list:order.filter(v=>m.has(v)).map(v=>({v,n:m.get(v),...style.get(v)})),style};
+}
+function trendColor(cats){const k=state.trend.kind;if(state.colorBy==='kind'&&k!=='*'){const st=cats.style.get(k);if(st)return st.ring==='#FFFFFF'?st.color:st.ring}return '#121212'}
+// Weighted smoother through the shown estimates of one type of preference.
+function trendFit(rows){
+  const t=state.trend;if(!t.kind)return null;
+  const pts=rows.filter(r=>t.kind==='*'||val(r,'kind')===t.kind);
+  const name=t.kind==='*'?'all shown':t.kind;
+  if(!pts.length)return {msg:'None of the estimates shown are of this type.'};
+  const xs=pts.map(r=>r.y),ys=pts.map(r=>r.m);
+  if(new Set(xs).size<3)return {msg:'A trend line needs estimates from at least three different years.'};
+  const ns=pts.filter(r=>r.n>0).map(r=>r.n).sort((a,b)=>a-b),miss=pts.length-ns.length;
+  const med=ns.length?(ns[(ns.length-1)>>1]+ns[ns.length>>1])/2:1;
+  const w=pts.map(r=>{const n=r.n>0?r.n:med;return t.weight==='eq'?1:t.weight==='sqrt'?Math.sqrt(n):n});
+  const x0=Math.min(...xs),x1=Math.max(...xs),lo=Math.min(...ys),hi=Math.max(...ys),segs=[[]];
+  let how;
+  if(t.method==='cma'){
+    const half=[2,4,7][t.span];how=`${2*half+1}-year centered moving average`;
+    for(let x=x0;x<=x1;x++){let sw=0,swy=0;pts.forEach((r,i)=>{if(Math.abs(r.y-x)<=half){sw+=w[i];swy+=w[i]*r.m}});
+      if(sw>0)segs[segs.length-1].push([x,swy/sw]);else if(segs[segs.length-1].length)segs.push([])}
+  }else{
+    const k=Math.min(pts.length,[3,4,6][t.span]),minh=[7,12,20][t.span];how=`loess (local linear, ${minh}-year bandwidth) fit`;
+    for(let i=0;i<=200;i++){const x=x0+(x1-x0)*i/200,d=xs.map(v=>Math.abs(v-x)).sort((a,b)=>a-b),h=Math.max(d[k-1],minh)*1.0001;
+      let sw=0,sx=0,sy=0,sxx=0,sxy=0;
+      pts.forEach((r,j)=>{const q=Math.abs(r.y-x)/h;if(q>=1)return;const ww=w[j]*Math.pow(1-q*q*q,3),dx=r.y-x;sw+=ww;sx+=ww*dx;sy+=ww*r.m;sxx+=ww*dx*dx;sxy+=ww*dx*r.m});
+      if(!(sw>0))continue;const den=sw*sxx-sx*sx;let y=sy/sw;
+      if(den/(sw*sw)>0.25){const b=(sw*sxy-sx*sy)/den;y=(sy-b*sx)/sw}
+      segs[0].push([x,Math.min(hi,Math.max(lo,y))])}
+  }
+  const wt=t.weight==='eq'?'equally weighted':t.weight==='sqrt'?'weighted by the square root of sample size':'weighted by sample size';
+  const ms=miss&&t.weight!=='eq'?`; ${miss} with no recorded sample size ${miss===1?'is':'are'} given the median sample size of the rest (${Math.round(med).toLocaleString('en-US')})`:'';
+  return {segs:segs.filter(g=>g.length>1),label:`Trend: ${name}`,desc:`${how} through ${pts.length} ${t.kind==='*'?'':t.kind+' '}estimates, ${wt}${ms}`};
+}
+function renderTrendOpts(){
+  const counts=new Map();countryRows().forEach(r=>{const v=val(r,'kind');counts.set(v,(counts.get(v)||0)+1)});
+  const opts=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+  if(state.trend.kind&&state.trend.kind!=='*'&&!counts.has(state.trend.kind))state.trend.kind='';
+  $('tkind').replaceChildren(new Option('No trend line',''),...opts.map(([v,n])=>new Option(`${v} (${n})`,v)),new Option('All estimates shown','*'));
+  $('tkind').value=state.trend.kind;$('tmethod').value=state.trend.method;$('tspan').value=String(state.trend.span);$('tweight').value=state.trend.weight;
+  const off=!state.trend.kind;$('tmethod').disabled=$('tspan').disabled=$('tweight').disabled=off;
+}
+function seriesKey(r){return [r.series,r.who,r.kind,r.sex,r.age,r.urb,r.grp,r.tf].join('|')}
+
+function mark(ctx,shape,x,y,s){
+  ctx.beginPath();
+  if(shape==='square')ctx.rect(x-s*.85,y-s*.85,s*1.7,s*1.7);
+  else if(shape==='triangle'){ctx.moveTo(x,y-s*1.1);ctx.lineTo(x+s,y+s*.8);ctx.lineTo(x-s,y+s*.8);ctx.closePath()}
+  else if(shape==='diamond'){ctx.moveTo(x,y-s*1.15);ctx.lineTo(x+s*1.15,y);ctx.lineTo(x,y+s*1.15);ctx.lineTo(x-s*1.15,y);ctx.closePath()}
+  else ctx.arc(x,y,s,0,Math.PI*2);
+}
+function niceStep(span,target){const raw=span/target,p=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/p;return (n<1.5?1:n<3.5?2:n<7.5?5:10)*p}
+
+// Draws the plot area into ctx within box {x,y,w,h}; u = size unit (px per CSS px). Returns hit list.
+function plot(ctx,box,u,rows,cats,hover,fit){
+  const font=(px,b)=>`${b?'700 ':''}${px*u}px Lato, Arial, sans-serif`;
+  const ys=rows.map(r=>r.m), xs=rows.map(r=>r.y);
+  let ymin=Math.min(...ys), ymax=Math.max(...ys); const pad=Math.max(.15,(ymax-ymin)*.08); ymin=Math.max(0,ymin-pad); ymax+=pad;
+  const ystep=niceStep(ymax-ymin,6); ymin=Math.floor(ymin/ystep)*ystep; ymax=Math.ceil(ymax/ystep)*ystep;
+  let xmin=Math.min(...xs), xmax=Math.max(...xs); if(xmax-xmin<8){xmin-=4;xmax+=4}else{const p=Math.ceil((xmax-xmin)*.03);xmin-=p;xmax+=p}
+  ctx.font=font(12);
+  const dec=ystep<1?(ystep<.1?2:1):0;
+  const ml=ctx.measureText(ymax.toFixed(dec)).width+10*u, mb=24*u, mt=8*u, mr=10*u;
+  const X=v=>box.x+ml+(v-xmin)/(xmax-xmin)*(box.w-ml-mr), Y=v=>box.y+mt+(1-(v-ymin)/(ymax-ymin))*(box.h-mt-mb);
+  ctx.lineWidth=1*u; ctx.textBaseline='middle'; ctx.textAlign='right';
+  for(let v=ymin;v<=ymax+1e-9;v+=ystep){ctx.strokeStyle='#E5E6EB';ctx.beginPath();ctx.moveTo(box.x+ml,Y(v));ctx.lineTo(box.x+box.w-mr,Y(v));ctx.stroke();ctx.fillStyle='#121212';ctx.fillText(v.toFixed(dec),box.x+ml-6*u,Y(v))}
+  const xstep=Math.max(1,niceStep(xmax-xmin,Math.max(3,Math.floor((box.w-ml-mr)/(70*u)))));
+  ctx.textAlign='center';ctx.textBaseline='top';
+  for(let v=Math.ceil(xmin/xstep)*xstep;v<=xmax;v+=xstep){ctx.fillStyle='#121212';ctx.fillText(String(v),X(v),box.y+box.h-mb+7*u)}
+  ctx.strokeStyle='#121212';ctx.beginPath();ctx.moveTo(box.x+ml,Y(ymin));ctx.lineTo(box.x+box.w-mr,Y(ymin));ctx.stroke();
+  // lines joining the same series
+  const groups=new Map();rows.forEach(r=>{const k=seriesKey(r);(groups.get(k)||groups.set(k,[]).get(k)).push(r)});
+  ctx.lineWidth=1.5*u;ctx.lineJoin='round';
+  for(const g of groups.values()){if(g.length<2)continue;g.sort((a,b)=>a.y-b.y);{const st=cats.style.get(val(g[0],state.colorBy));ctx.strokeStyle=st.ring==='#FFFFFF'?st.color:st.ring}ctx.globalAlpha=.55;ctx.beginPath();g.forEach((r,i)=>i?ctx.lineTo(X(r.y),Y(r.m)):ctx.moveTo(X(r.y),Y(r.m)));ctx.stroke()}
+  ctx.globalAlpha=1;
+  const s=(rows.length>120?3.2:4.2)*u, out=[];
+  rows.forEach(r=>{const st=cats.style.get(val(r,state.colorBy)),x=X(r.y),y=Y(r.m);mark(ctx,st.shape,x,y,r===hover?s*1.7:s);ctx.fillStyle=st.color;ctx.fill();ctx.lineWidth=(st.ring==='#FFFFFF'?1:1.5)*u;ctx.strokeStyle=st.ring;ctx.stroke();out.push({x,y,r})});
+  if(fit&&fit.segs){const col=trendColor(cats);ctx.lineJoin='round';ctx.lineCap='round';
+    [['#FFFFFF',6.5],[col,3.2]].forEach(([c,lwd])=>{ctx.strokeStyle=c;ctx.lineWidth=lwd*u;fit.segs.forEach(g=>{ctx.beginPath();g.forEach((p,i)=>i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));ctx.stroke()})})}
+  return out;
+}
+
+function drawScreen(hover){
+  const cv=$('chart'), rows=filtered(), cats=categories(rows);
+  const w=cv.clientWidth, h=cv.clientHeight, dpr=window.devicePixelRatio||1;
+  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  if(!rows.length){hits=[];ctx.font='15px Lato, Arial, sans-serif';ctx.fillStyle='#2A2A2A';ctx.textAlign='center';ctx.fillText('No estimates match these filters.',w/2,h/2);return}
+  hits=plot(ctx,{x:0,y:0,w,h},1,rows,cats,hover,trendFit(rows));
+}
+
+function swatch(c){
+  const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg');s.setAttribute('width',14);s.setAttribute('height',14);s.setAttribute('viewBox','0 0 14 14');
+  let e;if(c.shape==='square'){e=document.createElementNS(ns,'rect');e.setAttribute('x',2);e.setAttribute('y',2);e.setAttribute('width',10);e.setAttribute('height',10)}
+  else if(c.shape==='triangle'){e=document.createElementNS(ns,'polygon');e.setAttribute('points','7,1 13,12 1,12')}
+  else if(c.shape==='diamond'){e=document.createElementNS(ns,'polygon');e.setAttribute('points','7,0.5 13.5,7 7,13.5 0.5,7')}
+  else{e=document.createElementNS(ns,'circle');e.setAttribute('cx',7);e.setAttribute('cy',7);e.setAttribute('r',5.5)}
+  e.setAttribute('fill',c.color);if(c.ring!=='#FFFFFF'){e.setAttribute('stroke',c.ring);e.setAttribute('stroke-width',1.5);if(e.tagName==='circle')e.setAttribute('r',5)}s.appendChild(e);s.setAttribute('aria-hidden','true');return s;
+}
+
+function renderLegend(){
+  const cats=categories(filtered()), el=$('legend');el.replaceChildren();
+  cats.list.forEach(c=>{const it=document.createElement('span');it.className='it';const t=document.createElement('span');t.textContent=`${c.v} (${c.n})`;it.append(swatch(c),t);el.append(it)});
+  const fit=trendFit(filtered());
+  if(fit&&fit.segs){const ns='http://www.w3.org/2000/svg',sv=document.createElementNS(ns,'svg');sv.setAttribute('width',22);sv.setAttribute('height',14);sv.setAttribute('aria-hidden','true');
+    const l=document.createElementNS(ns,'line');l.setAttribute('x1',1);l.setAttribute('x2',21);l.setAttribute('y1',7);l.setAttribute('y2',7);l.setAttribute('stroke',trendColor(cats));l.setAttribute('stroke-width',3.2);l.setAttribute('stroke-linecap','round');sv.append(l);
+    const it=document.createElement('span');it.className='it';const t=document.createElement('span');t.textContent=fit.label;it.append(sv,t);el.append(it)}
+  $('tnote').textContent=fit?(fit.segs?'Trend line: '+fit.desc+'.':fit.msg):'';
+}
+
+const COLS=[
+  {k:'y',label:'Year',num:1},{k:'m',label:'Mean children',num:1},{k:'src',label:'Source'},{k:'kind',label:'Type of preference'},{k:'who',label:'Whose'},
+  {k:'sex',label:'Sex'},{k:'age',label:'Ages'},{k:'grp',label:'Group or region'},{k:'urb',label:'Area'},{k:'sk',label:'Kind of survey'},
+  {k:'n',label:'Sample',num:1},{k:'nn',label:'Non-numeric share',num:1},{k:'note',label:'Notes'}
+];
+function renderHead(){
+  const tr=$('thead');tr.replaceChildren();
+  COLS.forEach(c=>{const th=document.createElement('th');if(c.num)th.className='num';
+    if(c.k==='note'){th.textContent=c.label}else{const b=document.createElement('button');b.type='button';b.textContent=c.label+(state.sort.k===c.k?(state.sort.dir>0?' ▲':' ▼'):'');
+      b.addEventListener('click',()=>{state.sort=state.sort.k===c.k?{k:c.k,dir:-state.sort.dir}:{k:c.k,dir:1};renderHead();renderTable()});th.append(b);
+      if(state.sort.k===c.k)th.setAttribute('aria-sort',state.sort.dir>0?'ascending':'descending')}
+    tr.append(th)});
+}
+function noteNode(text){
+  const d=document.createElement('details'),s=document.createElement('summary');s.textContent='Show note';const p=document.createElement('p');
+  text.split(/(https:\/\/[^\s|]+)/).forEach(part=>{if(/^https:\/\//.test(part)){const a=document.createElement('a');a.href=part;a.textContent=part;a.rel='noopener';p.append(a)}else p.append(document.createTextNode(part))});
+  d.append(s,p);return d;
+}
+function renderTable(){
+  const {k,dir}=state.sort;
+  const rows=filtered().slice().sort((a,b)=>{const x=a[k],y=b[k];if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (x<y?-1:x>y?1:a.y-b.y)*dir});
+  const tb=$('tbody');
+  tb.replaceChildren(...rows.map(r=>{const tr=document.createElement('tr');
+    COLS.forEach(c=>{const td=document.createElement('td');if(c.num)td.className='num';if(c.k==='src')td.className='src';if(c.k==='age'||c.k==='sex'||c.k==='who'||c.k==='sk'||c.k==='kind')td.style.whiteSpace='nowrap';
+      const v=r[c.k];
+      if(c.k==='m')td.textContent=fmt2(v);else if(c.k==='n')td.textContent=fmtN(v);else if(c.k==='nn')td.textContent=v==null?'':(v*100).toFixed(1)+'%';
+      else if(c.k==='note'){if(v)td.append(noteNode(v))}
+      else if(v===''||v==null){td.textContent='—';td.classList.add('muted')}else td.textContent=v;
+      tr.append(td)});return tr}));
+}
+
+function renderFilters(){
+  const box=$('filters'), all=countryRows(), openKey=box.querySelector('details[open]')?.dataset.k;box.replaceChildren();
+  FIELDS.forEach(f=>{
+    const counts=new Map();all.forEach(r=>{const v=val(r,f.k);counts.set(v,(counts.get(v)||0)+1)});
+    const opts=[...counts.entries()].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1));
+    const sel=state.filters[f.k];
+    const d=document.createElement('details');d.className='flt'+(sel?' on':'')+(opts.length<2?' single':'');d.dataset.k=f.k;if(f.k===openKey)d.open=true;
+    const s=document.createElement('summary');s.textContent=f.label+': '+(sel?(sel.size===1?[...sel][0]:sel.size+' selected'):(opts.length<2?opts[0][0]:'all'));
+    const pop=document.createElement('div');pop.className='pop';
+    const acts=document.createElement('div');acts.className='acts';
+    const ba=document.createElement('button');ba.type='button';ba.textContent='Select all';ba.addEventListener('click',()=>{delete state.filters[f.k];update()});
+    const bn=document.createElement('button');bn.type='button';bn.textContent='Clear';bn.addEventListener('click',()=>{state.filters[f.k]=new Set();update()});
+    acts.append(ba,bn);pop.append(acts);
+    opts.forEach(([v,n],i)=>{const l=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.id=`f-${f.k}-${i}`;cb.checked=!sel||sel.has(v);
+      cb.addEventListener('change',()=>{let cur=state.filters[f.k]||new Set(opts.map(o=>o[0]));cb.checked?cur.add(v):cur.delete(v);if(cur.size===opts.length)delete state.filters[f.k];else state.filters[f.k]=cur;update()});
+      const t=document.createElement('span');t.textContent=v;const c=document.createElement('span');c.className='ct';c.textContent=n;l.append(cb,t,c);pop.append(l)});
+    d.append(s,pop);
+    d.addEventListener('toggle',()=>{if(d.open)box.querySelectorAll('details[open]').forEach(o=>{if(o!==d)o.open=false})});
+    box.append(d);
+  });
+}
+
+function update(){
+  renderFilters();renderTrendOpts();
+  const rows=filtered(), all=countryRows();
+  $('ctitle').textContent=state.country;
+  $('count').textContent=rows.length===all.length?`${all.length} estimate${all.length===1?'':'s'}`:`${rows.length} of ${all.length} estimates shown`;
+  drawScreen(null);renderLegend();renderTable();
+}
+function setCountry(c,keep){
+  state.country=c;const ys=countryRows().map(r=>r.y);
+  if(!keep){state.filters={};state.y0=null;state.y1=null}
+  $('y0').min=$('y1').min=Math.min(...ys);$('y0').max=$('y1').max=Math.max(...ys);
+  $('y0').placeholder=Math.min(...ys);$('y1').placeholder=Math.max(...ys);
+  $('y0').value=state.y0??'';$('y1').value=state.y1??'';$('country').value=c;update();
+}
+
+// ---------- PNG ----------
+function wrapText(ctx,text,maxW){const words=text.split(/\s+/),lines=[];let cur='';words.forEach(w=>{const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>maxW&&cur){lines.push(cur);cur=w}else cur=t});if(cur)lines.push(cur);return lines}
+function filterSummary(){
+  const bits=[];FIELDS.forEach(f=>{const s=state.filters[f.k];if(s&&s.size)bits.push(`${f.label.toLowerCase()}: ${[...s].join(', ')}`)});
+  if(state.y0!=null||state.y1!=null)bits.push(`years ${state.y0??'start'}–${state.y1??'latest'}`);
+  return bits;
+}
+async function makePng(){
+  try{await Promise.all([document.fonts.load('700 20px Lato'),document.fonts.load('20px Lato'),logo.decode?logo.decode().catch(()=>{}):null])}catch(e){}
+  const rows=filtered(), cats=categories(rows);
+  const W=1600,P=56,u=2.4;const cv=document.createElement('canvas');const m=cv.getContext('2d');
+  const F=(px,b)=>`${b?'700 ':''}${px}px Lato, Arial, sans-serif`;
+  const title=`Fertility preferences in ${state.country}`;
+  const fb=filterSummary();
+  const sub=`Mean number of children in each survey estimate, colored by ${FIELDS.find(f=>f.k===state.colorBy).label.toLowerCase()}.`+(fb.length?` Showing ${fb.join('; ')}.`:'');
+  m.font=F(34);const subLines=wrapText(m,sub,W-2*P);
+  // legend layout
+  m.font=F(30);const items=cats.list.map(c=>({c,w:m.measureText(c.v).width+52}));const fit=trendFit(rows);if(fit&&fit.segs)items.push({line:trendColor(cats),label:fit.label,w:m.measureText(fit.label).width+52});const legRows=[[]];let lw=0;
+  items.forEach(it=>{if(lw+it.w>W-2*P&&legRows[legRows.length-1].length){legRows.push([]);lw=0}legRows[legRows.length-1].push(it);lw+=it.w+28});
+  const logoW=265,logoH=logo.naturalWidth?logoW*logo.naturalHeight/logo.naturalWidth:0;
+  const note='Source: World Fertility Preferences Database, 2027 edition, Institute for Family Studies. Each point is one survey estimate; points from the same survey series, question and population are joined.'+(fit&&fit.segs?` Trend line: ${fit.desc}.`:'');
+  m.font=F(26);const noteLines=wrapText(m,note,W-2*P-logoW-40);
+  const top=P+56+16+subLines.length*44+12, plotH=760, legH=legRows.length*44+16, footH=Math.max(logoH,noteLines.length*34)+10;
+  const H=top+plotH+legH+footH+P;
+  cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
+  ctx.fillStyle='#FFF8F3';ctx.fillRect(0,0,W,H);
+  ctx.textBaseline='top';ctx.textAlign='left';ctx.fillStyle='#121212';ctx.font=F(52);ctx.fillText(title,P,P);
+  ctx.fillStyle='#2A2A2A';ctx.font=F(34);subLines.forEach((l,i)=>ctx.fillText(l,P,P+56+16+i*44));
+  if(rows.length)plot(ctx,{x:P,y:top,w:W-2*P,h:plotH},u,rows,cats,null,fit);
+  else{ctx.font=F(34);ctx.textAlign='center';ctx.fillText('No estimates match these filters.',W/2,top+plotH/2);ctx.textAlign='left'}
+  let ly=top+plotH+16;ctx.font=F(30);ctx.textBaseline='middle';ctx.textAlign='left';
+  legRows.forEach(row=>{let x=P;row.forEach(it=>{if(it.line){ctx.strokeStyle=it.line;ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+2,ly+18);ctx.lineTo(x+28,ly+18);ctx.stroke();ctx.fillStyle='#121212';ctx.fillText(it.label,x+36,ly+19);x+=it.w+28;return}mark(ctx,it.c.shape,x+14,ly+18,12);ctx.fillStyle=it.c.color;ctx.fill();if(it.c.ring!=='#FFFFFF'){ctx.lineWidth=3;ctx.strokeStyle=it.c.ring;ctx.stroke()}ctx.fillStyle='#121212';ctx.fillText(it.c.v,x+36,ly+19);x+=it.w+28});ly+=44});
+  const fy=H-P-footH+10;ctx.textBaseline='top';ctx.fillStyle='#2A2A2A';ctx.font=F(26);
+  noteLines.forEach((l,i)=>ctx.fillText(l,P,fy+Math.max(0,footH-10-noteLines.length*34)+i*34));
+  if(logoH)ctx.drawImage(logo,W-P-logoW,H-P-logoH,logoW,logoH);
+  return new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('no image')),'image/png'));
+}
+async function onPng(){
+  const st=$('status');st.textContent='Preparing image…';
+  let blob;try{blob=await makePng()}catch(e){st.textContent='The image could not be made.';return}
+  const name=`IFS-fertility-preferences-${state.country.replace(/[^A-Za-z0-9]+/g,'-')}.png`;
+  if(downloads){try{await downloads.save({filename:name,data:blob});st.textContent='Image saved.';return}catch(e){if(e&&e.code==='declined'){st.textContent='';return}}}
+  const url=URL.createObjectURL(blob);$('preview').src=url;$('overlay').hidden=false;st.textContent='';$('closeov').focus();
+}
+
+// ---------- events ----------
+function hoverAt(ev){
+  const cv=$('chart'),rc=cv.getBoundingClientRect(),mx=ev.clientX-rc.left,my=ev.clientY-rc.top;let best=null,bd=28*28;
+  hits.forEach(h=>{const d=(h.x-mx)**2+(h.y-my)**2;if(d<bd){bd=d;best=h}});
+  const tip=$('tip');if(!best){if(!tip.hidden){tip.hidden=true;drawScreen(null)}return}
+  drawScreen(best.r);const r=best.r;tip.replaceChildren();
+  const add=(t,bold)=>{const d=document.createElement('div');if(bold){const b=document.createElement('b');b.textContent=t;d.append(b)}else d.textContent=t;tip.append(d)};
+  add(`${fmt2(r.m)} children`,1);add(`${r.src||'Source not recorded'}, ${r.y}`);
+  add([r.who,r.kind].filter(Boolean).join(' ')||'Measure not recorded');
+  const pop=[r.sex,r.age,r.grp&&r.grp!=='All'?r.grp:'',r.urb&&r.urb!=='All'?r.urb:''].filter(Boolean).join(', ');if(pop)add(pop);
+  if(r.n!=null)add(`Sample: ${fmtN(r.n)}`);
+  tip.hidden=false;const bx=$('chartbox'),ox=cv.offsetLeft,oy=cv.offsetTop,tw=tip.offsetWidth,th=tip.offsetHeight;
+  let left=best.x+ox+12;if(left+tw>bx.clientWidth)left=best.x+ox-tw-12;tip.style.left=Math.max(0,left)+'px';
+  let topp=best.y+oy-th-10;if(topp<0)topp=best.y+oy+14;tip.style.top=topp+'px';
+}
+function snapshot(){return {country:state.country,colorBy:state.colorBy,y0:state.y0,y1:state.y1,trend:state.trend,filters:Object.fromEntries(Object.entries(state.filters).map(([k,s])=>[k,[...s]]))}}
+
+function start(saved){
+  fetch('data.json').then(r=>r.json()).then(rows=>{
+    rows.forEach(r=>{r.series=(r.src||'').replace(/\s*(\(?\d{4}([-–\/]\d{2,4})?\)?|\d+( & \d+)?|R\d+|#\d+)\s*$/,'').trim()||r.src});
+    DATA=rows;
+    const names=[...new Set(rows.map(r=>r.c))].sort();
+    $('country').replaceChildren(...names.map(n=>{const c=rows.filter(r=>r.c===n).length;return new Option(`${n} (${c})`,n)}));
+    $('colorby').replaceChildren(...FIELDS.map(f=>new Option(f.label,f.k)));
+    let c='United States of America';
+    if(saved&&names.includes(saved.country)){c=saved.country;state.colorBy=FIELDS.some(f=>f.k===saved.colorBy)?saved.colorBy:'kind';state.y0=saved.y0??null;state.y1=saved.y1??null;if(saved.trend)Object.assign(state.trend,saved.trend);
+      state.filters=Object.fromEntries(Object.entries(saved.filters||{}).map(([k,a])=>[k,new Set(a)]))}
+    else if(!names.includes(c))c=names[0];
+    $('colorby').value=state.colorBy;renderHead();setCountry(c,true);
+    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>drawScreen(null));
+  }).catch(()=>{$('status').textContent='The data could not be loaded.'});
+}
+$('country').addEventListener('change',e=>setCountry(e.target.value,false));
+$('colorby').addEventListener('change',e=>{state.colorBy=e.target.value;update()});
+const yr=id=>{const v=parseInt($(id).value,10);return Number.isFinite(v)?v:null};
+$('y0').addEventListener('input',()=>{state.y0=yr('y0');update()});
+$('y1').addEventListener('input',()=>{state.y1=yr('y1');update()});
+$('tkind').addEventListener('change',e=>{state.trend.kind=e.target.value;update()});
+$('tmethod').addEventListener('change',e=>{state.trend.method=e.target.value;update()});
+$('tspan').addEventListener('change',e=>{state.trend.span=+e.target.value;update()});
+$('tweight').addEventListener('change',e=>{state.trend.weight=e.target.value;update()});
+$('reset').addEventListener('click',()=>setCountry(state.country,false));
+$('png').addEventListener('click',onPng);
+$('closeov').addEventListener('click',()=>{$('overlay').hidden=true;$('png').focus()});
+$('chart').addEventListener('pointermove',hoverAt);
+$('chart').addEventListener('pointerleave',()=>{$('tip').hidden=true;drawScreen(null)});
+document.addEventListener('click',e=>{if(!e.target.closest('details.flt'))document.querySelectorAll('details.flt[open]').forEach(d=>d.open=false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('details.flt[open]').forEach(d=>d.open=false);if(!$('overlay').hidden){$('overlay').hidden=true}}});
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>drawScreen(null),80)});
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{downloads=d}).catch(()=>{});
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(snapshot);
+if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||null);
+})();
+</script>
+</body>
+</html>
