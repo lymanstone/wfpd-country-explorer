@@ -96,6 +96,7 @@ footer img{height:44px;width:auto;flex:none}
       <div class="field"><label for="colorby">Color points by</label><select id="colorby"></select></div>
       <div class="field"><label for="y0">From year</label><input id="y0" type="number" inputmode="numeric"></div>
       <div class="field"><label for="y1">To year</label><input id="y1" type="number" inputmode="numeric"></div>
+      <label class="field" for="tfr" style="flex-direction:row;align-items:center;gap:8px;align-self:flex-end;min-height:40px;cursor:pointer"><input id="tfr" type="checkbox" style="width:18px;height:18px;accent-color:#1C1678;margin:0"> <span id="tfrlab">Show UN TFR estimate</span></label>
       <div class="spacer"></div>
       <button class="btn ghost" id="reset" type="button">Reset filters</button>
       <button class="btn" id="png" type="button">Download PNG</button>
@@ -160,7 +161,7 @@ const FIELDS=[
 const NONE='Not recorded';
 const $=id=>document.getElementById(id);
 const fmt2=v=>v.toFixed(2), fmtN=v=>v==null?'':v.toLocaleString('en-US');
-let DATA=[], state={country:'',colorBy:'kind',y0:null,y1:null,filters:{},sort:{k:'y',dir:1},trend:{kind:'',method:'loess',span:1,weight:'n'}};
+let DATA=[], TFR=null, state={tfr:false,country:'',colorBy:'kind',y0:null,y1:null,filters:{},sort:{k:'y',dir:1},trend:{kind:'',method:'loess',span:1,weight:'n'}};
 let downloads=null, logo=new Image(), hits=[];
 logo.src='ifs-logo.png';
 
@@ -220,6 +221,9 @@ function renderTrendOpts(){
   $('tkind').value=state.trend.kind;$('tmethod').value=state.trend.method;$('tspan').value=String(state.trend.span);$('tweight').value=state.trend.weight;
   const off=!state.trend.kind;$('tmethod').disabled=$('tspan').disabled=$('tweight').disabled=off;
 }
+const TFRCOL='#5A5A5A', TFRLABEL='UN total fertility rate';
+function tfrSeries(){if(!state.tfr||!TFR)return null;const v=TFR.c[state.country];return v?v.map((t,i)=>[TFR.y0+i,t]):null}
+function tfrDash(ctx,u){ctx.setLineDash([7*u,5*u])}
 function seriesKey(r){return [r.series,r.who,r.kind,r.sex,r.age,r.urb,r.grp,r.tf].join('|')}
 
 function mark(ctx,shape,x,y,s){
@@ -232,12 +236,14 @@ function mark(ctx,shape,x,y,s){
 function niceStep(span,target){const raw=span/target,p=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/p;return (n<1.5?1:n<3.5?2:n<7.5?5:10)*p}
 
 // Draws the plot area into ctx within box {x,y,w,h}; u = size unit (px per CSS px). Returns hit list.
-function plot(ctx,box,u,rows,cats,hover,fit){
+function plot(ctx,box,u,rows,cats,hover,fit,tfr){
   const font=(px,b)=>`${b?'700 ':''}${px*u}px Lato, Arial, sans-serif`;
-  const ys=rows.map(r=>r.m), xs=rows.map(r=>r.y);
+  const xs=rows.map(r=>r.y);
+  let xmin=Math.min(...xs), xmax=Math.max(...xs); if(xmax-xmin<8){xmin-=4;xmax+=4}else{const p=Math.ceil((xmax-xmin)*.03);xmin-=p;xmax+=p}
+  const tl=tfr?tfr.filter(p=>p[0]>=xmin&&p[0]<=xmax):[];
+  const ys=rows.map(r=>r.m).concat(tl.map(p=>p[1]));
   let ymin=Math.min(...ys), ymax=Math.max(...ys); const pad=Math.max(.15,(ymax-ymin)*.08); ymin=Math.max(0,ymin-pad); ymax+=pad;
   const ystep=niceStep(ymax-ymin,6); ymin=Math.floor(ymin/ystep)*ystep; ymax=Math.ceil(ymax/ystep)*ystep;
-  let xmin=Math.min(...xs), xmax=Math.max(...xs); if(xmax-xmin<8){xmin-=4;xmax+=4}else{const p=Math.ceil((xmax-xmin)*.03);xmin-=p;xmax+=p}
   ctx.font=font(12);
   const dec=ystep<1?(ystep<.1?2:1):0;
   const ml=ctx.measureText(ymax.toFixed(dec)).width+10*u, mb=24*u, mt=8*u, mr=10*u;
@@ -248,6 +254,7 @@ function plot(ctx,box,u,rows,cats,hover,fit){
   ctx.textAlign='center';ctx.textBaseline='top';
   for(let v=Math.ceil(xmin/xstep)*xstep;v<=xmax;v+=xstep){ctx.fillStyle='#121212';ctx.fillText(String(v),X(v),box.y+box.h-mb+7*u)}
   ctx.strokeStyle='#121212';ctx.beginPath();ctx.moveTo(box.x+ml,Y(ymin));ctx.lineTo(box.x+box.w-mr,Y(ymin));ctx.stroke();
+  if(tl.length>1){ctx.save();ctx.strokeStyle=TFRCOL;ctx.lineWidth=2.2*u;ctx.lineJoin='round';tfrDash(ctx,u);ctx.beginPath();tl.forEach((p,i)=>i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));ctx.stroke();ctx.restore()}
   // lines joining the same series
   const groups=new Map();rows.forEach(r=>{const k=seriesKey(r);(groups.get(k)||groups.set(k,[]).get(k)).push(r)});
   ctx.lineWidth=1.5*u;ctx.lineJoin='round';
@@ -266,7 +273,7 @@ function drawScreen(hover){
   cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
   const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   if(!rows.length){hits=[];ctx.font='15px Lato, Arial, sans-serif';ctx.fillStyle='#2A2A2A';ctx.textAlign='center';ctx.fillText('No estimates match these filters.',w/2,h/2);return}
-  hits=plot(ctx,{x:0,y:0,w,h},1,rows,cats,hover,trendFit(rows));
+  hits=plot(ctx,{x:0,y:0,w,h},1,rows,cats,hover,trendFit(rows),tfrSeries());
 }
 
 function swatch(c){
@@ -285,6 +292,9 @@ function renderLegend(){
   if(fit&&fit.segs){const ns='http://www.w3.org/2000/svg',sv=document.createElementNS(ns,'svg');sv.setAttribute('width',22);sv.setAttribute('height',14);sv.setAttribute('aria-hidden','true');
     const l=document.createElementNS(ns,'line');l.setAttribute('x1',1);l.setAttribute('x2',21);l.setAttribute('y1',7);l.setAttribute('y2',7);l.setAttribute('stroke',trendColor(cats));l.setAttribute('stroke-width',3.2);l.setAttribute('stroke-linecap','round');sv.append(l);
     const it=document.createElement('span');it.className='it';const t=document.createElement('span');t.textContent=fit.label;it.append(sv,t);el.append(it)}
+  if(tfrSeries()&&filtered().length){const ns='http://www.w3.org/2000/svg',sv=document.createElementNS(ns,'svg');sv.setAttribute('width',26);sv.setAttribute('height',14);sv.setAttribute('aria-hidden','true');
+    const l=document.createElementNS(ns,'line');l.setAttribute('x1',1);l.setAttribute('x2',25);l.setAttribute('y1',7);l.setAttribute('y2',7);l.setAttribute('stroke',TFRCOL);l.setAttribute('stroke-width',2.2);l.setAttribute('stroke-dasharray','7 5');sv.append(l);
+    const it=document.createElement('span');it.className='it';const t=document.createElement('span');t.textContent=TFRLABEL;it.append(sv,t);el.append(it)}
   $('tnote').textContent=fit?(fit.segs?'Trend line: '+fit.desc+'.':fit.msg):'';
 }
 
@@ -343,6 +353,7 @@ function renderFilters(){
 
 function update(){
   renderFilters();renderTrendOpts();
+  {const has=!!(TFR&&TFR.c[state.country]);$('tfr').disabled=!has;$('tfr').checked=state.tfr&&has;$('tfrlab').textContent='Show UN TFR estimate'+(TFR&&!has?' (none for this country)':'');$('tfrlab').style.opacity=has?1:.55}
   const rows=filtered(), all=countryRows();
   $('ctitle').textContent=state.country;
   $('count').textContent=rows.length===all.length?`${all.length} estimate${all.length===1?'':'s'}`:`${rows.length} of ${all.length} estimates shown`;
@@ -373,10 +384,10 @@ async function makePng(){
   const sub=`Mean number of children in each survey estimate, colored by ${FIELDS.find(f=>f.k===state.colorBy).label.toLowerCase()}.`+(fb.length?` Showing ${fb.join('; ')}.`:'');
   m.font=F(34);const subLines=wrapText(m,sub,W-2*P);
   // legend layout
-  m.font=F(30);const items=cats.list.map(c=>({c,w:m.measureText(c.v).width+52}));const fit=trendFit(rows);if(fit&&fit.segs)items.push({line:trendColor(cats),label:fit.label,w:m.measureText(fit.label).width+52});const legRows=[[]];let lw=0;
+  m.font=F(30);const items=cats.list.map(c=>({c,w:m.measureText(c.v).width+52}));const fit=trendFit(rows);if(fit&&fit.segs)items.push({line:trendColor(cats),label:fit.label,w:m.measureText(fit.label).width+52});const tfr=rows.length?tfrSeries():null;if(tfr)items.push({line:TFRCOL,dash:1,label:TFRLABEL,w:m.measureText(TFRLABEL).width+52});const legRows=[[]];let lw=0;
   items.forEach(it=>{if(lw+it.w>W-2*P&&legRows[legRows.length-1].length){legRows.push([]);lw=0}legRows[legRows.length-1].push(it);lw+=it.w+28});
   const logoW=265,logoH=logo.naturalWidth?logoW*logo.naturalHeight/logo.naturalWidth:0;
-  const note='Source: World Fertility Preferences Database, 2027 edition, Institute for Family Studies. Each point is one survey estimate; points from the same survey series, question and population are joined.'+(fit&&fit.segs?` Trend line: ${fit.desc}.`:'');
+  const note='Source: World Fertility Preferences Database, 2027 edition, Institute for Family Studies. Each point is one survey estimate; points from the same survey series, question and population are joined.'+(fit&&fit.segs?` Trend line: ${fit.desc}.`:'')+(tfr?' Total fertility rate: United Nations, World Population Prospects 2024 (estimates to 2023, medium projection after).':'');
   m.font=F(26);const noteLines=wrapText(m,note,W-2*P-logoW-40);
   const top=P+56+16+subLines.length*44+12, plotH=760, legH=legRows.length*44+16, footH=Math.max(logoH,noteLines.length*34)+10;
   const H=top+plotH+legH+footH+P;
@@ -384,10 +395,10 @@ async function makePng(){
   ctx.fillStyle='#FFF8F3';ctx.fillRect(0,0,W,H);
   ctx.textBaseline='top';ctx.textAlign='left';ctx.fillStyle='#121212';ctx.font=F(52);ctx.fillText(title,P,P);
   ctx.fillStyle='#2A2A2A';ctx.font=F(34);subLines.forEach((l,i)=>ctx.fillText(l,P,P+56+16+i*44));
-  if(rows.length)plot(ctx,{x:P,y:top,w:W-2*P,h:plotH},u,rows,cats,null,fit);
+  if(rows.length)plot(ctx,{x:P,y:top,w:W-2*P,h:plotH},u,rows,cats,null,fit,tfr);
   else{ctx.font=F(34);ctx.textAlign='center';ctx.fillText('No estimates match these filters.',W/2,top+plotH/2);ctx.textAlign='left'}
   let ly=top+plotH+16;ctx.font=F(30);ctx.textBaseline='middle';ctx.textAlign='left';
-  legRows.forEach(row=>{let x=P;row.forEach(it=>{if(it.line){ctx.strokeStyle=it.line;ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+2,ly+18);ctx.lineTo(x+28,ly+18);ctx.stroke();ctx.fillStyle='#121212';ctx.fillText(it.label,x+36,ly+19);x+=it.w+28;return}mark(ctx,it.c.shape,x+14,ly+18,12);ctx.fillStyle=it.c.color;ctx.fill();if(it.c.ring!=='#FFFFFF'){ctx.lineWidth=3;ctx.strokeStyle=it.c.ring;ctx.stroke()}ctx.fillStyle='#121212';ctx.fillText(it.c.v,x+36,ly+19);x+=it.w+28});ly+=44});
+  legRows.forEach(row=>{let x=P;row.forEach(it=>{if(it.line){ctx.save();ctx.strokeStyle=it.line;ctx.lineWidth=it.dash?5:7;ctx.lineCap=it.dash?'butt':'round';if(it.dash)ctx.setLineDash([9,6]);ctx.beginPath();ctx.moveTo(x+2,ly+18);ctx.lineTo(x+28,ly+18);ctx.stroke();ctx.restore();ctx.fillStyle='#121212';ctx.fillText(it.label,x+36,ly+19);x+=it.w+28;return}mark(ctx,it.c.shape,x+14,ly+18,12);ctx.fillStyle=it.c.color;ctx.fill();if(it.c.ring!=='#FFFFFF'){ctx.lineWidth=3;ctx.strokeStyle=it.c.ring;ctx.stroke()}ctx.fillStyle='#121212';ctx.fillText(it.c.v,x+36,ly+19);x+=it.w+28});ly+=44});
   const fy=H-P-footH+10;ctx.textBaseline='top';ctx.fillStyle='#2A2A2A';ctx.font=F(26);
   noteLines.forEach((l,i)=>ctx.fillText(l,P,fy+Math.max(0,footH-10-noteLines.length*34)+i*34));
   if(logoH)ctx.drawImage(logo,W-P-logoW,H-P-logoH,logoW,logoH);
@@ -416,7 +427,7 @@ function hoverAt(ev){
   let left=best.x+ox+12;if(left+tw>bx.clientWidth)left=best.x+ox-tw-12;tip.style.left=Math.max(0,left)+'px';
   let topp=best.y+oy-th-10;if(topp<0)topp=best.y+oy+14;tip.style.top=topp+'px';
 }
-function snapshot(){return {country:state.country,colorBy:state.colorBy,y0:state.y0,y1:state.y1,trend:state.trend,filters:Object.fromEntries(Object.entries(state.filters).map(([k,s])=>[k,[...s]]))}}
+function snapshot(){return {tfr:state.tfr,country:state.country,colorBy:state.colorBy,y0:state.y0,y1:state.y1,trend:state.trend,filters:Object.fromEntries(Object.entries(state.filters).map(([k,s])=>[k,[...s]]))}}
 
 function start(saved){
   fetch('data.json').then(r=>r.json()).then(rows=>{
@@ -426,12 +437,13 @@ function start(saved){
     $('country').replaceChildren(...names.map(n=>{const c=rows.filter(r=>r.c===n).length;return new Option(`${n} (${c})`,n)}));
     $('colorby').replaceChildren(...FIELDS.map(f=>new Option(f.label,f.k)));
     let c='United States of America';
-    if(saved&&names.includes(saved.country)){c=saved.country;state.colorBy=FIELDS.some(f=>f.k===saved.colorBy)?saved.colorBy:'kind';state.y0=saved.y0??null;state.y1=saved.y1??null;if(saved.trend)Object.assign(state.trend,saved.trend);
+    if(saved&&names.includes(saved.country)){c=saved.country;state.colorBy=FIELDS.some(f=>f.k===saved.colorBy)?saved.colorBy:'kind';state.y0=saved.y0??null;state.y1=saved.y1??null;if(saved.trend)Object.assign(state.trend,saved.trend);state.tfr=!!saved.tfr;
       state.filters=Object.fromEntries(Object.entries(saved.filters||{}).map(([k,a])=>[k,new Set(a)]))}
     else if(!names.includes(c))c=names[0];
     $('colorby').value=state.colorBy;renderHead();setCountry(c,true);
     if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>drawScreen(null));
   }).catch(()=>{$('status').textContent='The data could not be loaded.'});
+  fetch('tfr.json').then(r=>r.json()).then(t=>{TFR=t;if(state.country)update()}).catch(()=>{$('tfr').disabled=true});
 }
 $('country').addEventListener('change',e=>setCountry(e.target.value,false));
 $('colorby').addEventListener('change',e=>{state.colorBy=e.target.value;update()});
@@ -442,6 +454,7 @@ $('tkind').addEventListener('change',e=>{state.trend.kind=e.target.value;update(
 $('tmethod').addEventListener('change',e=>{state.trend.method=e.target.value;update()});
 $('tspan').addEventListener('change',e=>{state.trend.span=+e.target.value;update()});
 $('tweight').addEventListener('change',e=>{state.trend.weight=e.target.value;update()});
+$('tfr').addEventListener('change',e=>{state.tfr=e.target.checked;update()});
 $('reset').addEventListener('click',()=>setCountry(state.country,false));
 $('png').addEventListener('click',onPng);
 $('closeov').addEventListener('click',()=>{$('overlay').hidden=true;$('png').focus()});
