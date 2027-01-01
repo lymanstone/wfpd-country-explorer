@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>World Fertility Preferences Database: country explorer</title>
-<meta name="claude:search" content="An Institute for Family Studies tool for exploring survey estimates of ideal, desired and intended family size by country. Pick a country to see every estimate plotted over time, filter by type of preference, survey kind, sex, age range and other metadata, read the sources in a table below, and save the chart as a PNG. Purple and peach IFS styling with a scatter chart and a source table.">
+<meta name="claude:search" content="An Institute for Family Studies tool for exploring survey estimates of ideal, desired and intended family size by country. Pick a country to see every estimate plotted over time, filter by type of preference, survey kind, sex, age range and other metadata, hover over a point for its source, and save the chart as a PNG. Purple and peach IFS styling with a scatter chart.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -57,18 +57,6 @@ details.flt[open]>summary{border-color:var(--purple)}
 #legend span.it{display:inline-flex;align-items:center;gap:6px}
 #legend svg{flex:none}
 .empty{padding:40px 10px;text-align:center;color:var(--ink-2)}
-.tablewrap{overflow:auto;max-height:640px;border:1px solid var(--purple-10);border-radius:4px}
-table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
-th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--grid);vertical-align:top}
-th{position:sticky;top:0;background:var(--purple);color:#fff;font-weight:700;white-space:nowrap;z-index:1}
-th button{all:unset;cursor:pointer}
-th button:focus-visible{outline:2px solid var(--orange)}
-td.num,th.num{text-align:right;white-space:nowrap}
-tbody tr:nth-child(even){background:var(--orange-10)}
-td.src{min-width:180px}
-td details summary{cursor:pointer;color:var(--purple);white-space:nowrap}
-td details p{margin:6px 0 0;max-width:46ch;color:var(--ink-2);overflow-wrap:anywhere}
-td a{color:var(--purple)}
 .muted{color:var(--ink-5)}
 footer{display:flex;gap:16px;align-items:center;margin-top:22px;padding-top:14px;border-top:1px solid var(--purple-8);color:var(--ink-2);font-size:13px}
 footer img{height:44px;width:auto;flex:none}
@@ -117,15 +105,10 @@ footer img{height:44px;width:auto;flex:none}
   <section class="panel">
     <div class="chart-head"><h2 id="ctitle"></h2><span class="count" id="count"></span></div>
     <div id="chartbox">
-      <canvas id="chart" role="img" aria-label="Scatter chart of survey estimates by year; the same estimates are listed in the table below"></canvas>
+      <canvas id="chart" role="img" aria-label="Scatter chart of survey estimates by year; hover over a point for its source"></canvas>
       <div id="tip" hidden></div>
     </div>
     <div id="legend"></div>
-  </section>
-
-  <section class="panel">
-    <div class="chart-head"><h2>Sources and details</h2><span class="count">Select a column heading to sort.</span></div>
-    <div class="tablewrap"><table id="tbl"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
   </section>
 
   <footer>
@@ -161,7 +144,7 @@ const FIELDS=[
 const NONE='Not recorded';
 const $=id=>document.getElementById(id);
 const fmt2=v=>v.toFixed(2), fmtN=v=>v==null?'':v.toLocaleString('en-US');
-let DATA=[], TFR=null, state={tfr:false,country:'',colorBy:'kind',y0:null,y1:null,filters:{},sort:{k:'y',dir:1},trend:{kind:'',method:'loess',span:1,weight:'n'}};
+let DATA=[], TFR=null, state={tfr:false,country:'',colorBy:'kind',y0:null,y1:null,filters:{},trend:{kind:'',method:'loess',span:1,weight:'n'}};
 let downloads=null, logo=new Image(), hits=[];
 logo.src='ifs-logo.png';
 
@@ -298,37 +281,6 @@ function renderLegend(){
   $('tnote').textContent=fit?(fit.segs?'Trend line: '+fit.desc+'.':fit.msg):'';
 }
 
-const COLS=[
-  {k:'y',label:'Year',num:1},{k:'m',label:'Mean children',num:1},{k:'src',label:'Source'},{k:'kind',label:'Type of preference'},{k:'who',label:'Whose'},
-  {k:'sex',label:'Sex'},{k:'age',label:'Ages'},{k:'grp',label:'Group or region'},{k:'urb',label:'Area'},{k:'sk',label:'Kind of survey'},
-  {k:'n',label:'Sample',num:1},{k:'nn',label:'Non-numeric share',num:1},{k:'note',label:'Notes'}
-];
-function renderHead(){
-  const tr=$('thead');tr.replaceChildren();
-  COLS.forEach(c=>{const th=document.createElement('th');if(c.num)th.className='num';
-    if(c.k==='note'){th.textContent=c.label}else{const b=document.createElement('button');b.type='button';b.textContent=c.label+(state.sort.k===c.k?(state.sort.dir>0?' ▲':' ▼'):'');
-      b.addEventListener('click',()=>{state.sort=state.sort.k===c.k?{k:c.k,dir:-state.sort.dir}:{k:c.k,dir:1};renderHead();renderTable()});th.append(b);
-      if(state.sort.k===c.k)th.setAttribute('aria-sort',state.sort.dir>0?'ascending':'descending')}
-    tr.append(th)});
-}
-function noteNode(text){
-  const d=document.createElement('details'),s=document.createElement('summary');s.textContent='Show note';const p=document.createElement('p');
-  text.split(/(https:\/\/[^\s|]+)/).forEach(part=>{if(/^https:\/\//.test(part)){const a=document.createElement('a');a.href=part;a.textContent=part;a.rel='noopener';p.append(a)}else p.append(document.createTextNode(part))});
-  d.append(s,p);return d;
-}
-function renderTable(){
-  const {k,dir}=state.sort;
-  const rows=filtered().slice().sort((a,b)=>{const x=a[k],y=b[k];if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (x<y?-1:x>y?1:a.y-b.y)*dir});
-  const tb=$('tbody');
-  tb.replaceChildren(...rows.map(r=>{const tr=document.createElement('tr');
-    COLS.forEach(c=>{const td=document.createElement('td');if(c.num)td.className='num';if(c.k==='src')td.className='src';if(c.k==='age'||c.k==='sex'||c.k==='who'||c.k==='sk'||c.k==='kind')td.style.whiteSpace='nowrap';
-      const v=r[c.k];
-      if(c.k==='m')td.textContent=fmt2(v);else if(c.k==='n')td.textContent=fmtN(v);else if(c.k==='nn')td.textContent=v==null?'':(v*100).toFixed(1)+'%';
-      else if(c.k==='note'){if(v)td.append(noteNode(v))}
-      else if(v===''||v==null){td.textContent='—';td.classList.add('muted')}else td.textContent=v;
-      tr.append(td)});return tr}));
-}
-
 function renderFilters(){
   const box=$('filters'), all=countryRows(), openKey=box.querySelector('details[open]')?.dataset.k;box.replaceChildren();
   FIELDS.forEach(f=>{
@@ -336,14 +288,14 @@ function renderFilters(){
     const opts=[...counts.entries()].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1));
     const sel=state.filters[f.k];
     const d=document.createElement('details');d.className='flt'+(sel?' on':'')+(opts.length<2?' single':'');d.dataset.k=f.k;if(f.k===openKey)d.open=true;
-    const s=document.createElement('summary');s.textContent=f.label+': '+(sel?(sel.size===1?[...sel][0]:sel.size+' selected'):(opts.length<2?opts[0][0]:'all'));
+    const s=document.createElement('summary');const here=sel?opts.filter(o=>sel.has(o[0])):[];s.textContent=f.label+': '+(sel?(here.length===1?here[0][0]:here.length===0?'none selected':here.length+' selected'):(opts.length<2?opts[0][0]:'all'));
     const pop=document.createElement('div');pop.className='pop';
     const acts=document.createElement('div');acts.className='acts';
     const ba=document.createElement('button');ba.type='button';ba.textContent='Select all';ba.addEventListener('click',()=>{delete state.filters[f.k];update()});
     const bn=document.createElement('button');bn.type='button';bn.textContent='Clear';bn.addEventListener('click',()=>{state.filters[f.k]=new Set();update()});
     acts.append(ba,bn);pop.append(acts);
     opts.forEach(([v,n],i)=>{const l=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.id=`f-${f.k}-${i}`;cb.checked=!sel||sel.has(v);
-      cb.addEventListener('change',()=>{let cur=state.filters[f.k]||new Set(opts.map(o=>o[0]));cb.checked?cur.add(v):cur.delete(v);if(cur.size===opts.length)delete state.filters[f.k];else state.filters[f.k]=cur;update()});
+      cb.addEventListener('change',()=>{let cur=state.filters[f.k]||new Set(opts.map(o=>o[0]));cb.checked?cur.add(v):cur.delete(v);if(opts.every(o=>cur.has(o[0])))delete state.filters[f.k];else state.filters[f.k]=cur;update()});
       const t=document.createElement('span');t.textContent=v;const c=document.createElement('span');c.className='ct';c.textContent=n;l.append(cb,t,c);pop.append(l)});
     d.append(s,pop);
     d.addEventListener('toggle',()=>{if(d.open)box.querySelectorAll('details[open]').forEach(o=>{if(o!==d)o.open=false})});
@@ -357,7 +309,7 @@ function update(){
   const rows=filtered(), all=countryRows();
   $('ctitle').textContent=state.country;
   $('count').textContent=rows.length===all.length?`${all.length} estimate${all.length===1?'':'s'}`:`${rows.length} of ${all.length} estimates shown`;
-  drawScreen(null);renderLegend();renderTable();
+  drawScreen(null);renderLegend();
 }
 function setCountry(c,keep){
   state.country=c;const ys=countryRows().map(r=>r.y);
@@ -440,12 +392,12 @@ function start(saved){
     if(saved&&names.includes(saved.country)){c=saved.country;state.colorBy=FIELDS.some(f=>f.k===saved.colorBy)?saved.colorBy:'kind';state.y0=saved.y0??null;state.y1=saved.y1??null;if(saved.trend)Object.assign(state.trend,saved.trend);state.tfr=!!saved.tfr;
       state.filters=Object.fromEntries(Object.entries(saved.filters||{}).map(([k,a])=>[k,new Set(a)]))}
     else if(!names.includes(c))c=names[0];
-    $('colorby').value=state.colorBy;renderHead();setCountry(c,true);
+    $('colorby').value=state.colorBy;setCountry(c,true);
     if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>drawScreen(null));
   }).catch(()=>{$('status').textContent='The data could not be loaded.'});
   fetch('tfr.json').then(r=>r.json()).then(t=>{TFR=t;if(state.country)update()}).catch(()=>{$('tfr').disabled=true});
 }
-$('country').addEventListener('change',e=>setCountry(e.target.value,false));
+$('country').addEventListener('change',e=>setCountry(e.target.value,true));
 $('colorby').addEventListener('change',e=>{state.colorBy=e.target.value;update()});
 const yr=id=>{const v=parseInt($(id).value,10);return Number.isFinite(v)?v:null};
 $('y0').addEventListener('input',()=>{state.y0=yr('y0');update()});
